@@ -91,7 +91,12 @@ body{font-family:"Noto Sans TC",system-ui,sans-serif;background:#000;color:var(-
 /* result */
 .res{background:linear-gradient(165deg,#1d1b22,#121016);border:1px solid #ffffff1f;border-radius:20px;padding:22px 18px;margin-top:6px;animation:sub .5s ease}
 .res .k{font-size:12px;letter-spacing:.25em;color:var(--gold);text-align:center}
-.res h2{font-family:"Noto Serif TC",serif;font-size:30px;font-weight:900;text-align:center;margin:6px 0 2px}
+.teaser,.line{text-wrap:pretty;line-break:strict}
+#re,#sh{white-space:nowrap;padding-left:6px;padding-right:6px}
+@media (max-width:340px){#re,#sh{font-size:14px}}
+.skip{text-align:center;font-size:12px;color:var(--muted);padding:10px 0 4px;animation:skipfade 1.6s ease-in-out infinite}
+@keyframes skipfade{50%{opacity:.45}}
+.res h2{font-family:"Noto Serif TC",serif;font-size:30px;font-weight:900;text-align:center;margin:6px 0 2px;text-wrap:balance;line-break:strict}
 .res .sub{text-align:center;color:var(--red);font-weight:700;margin-bottom:14px}
 .res p{line-height:1.85;font-size:15px;color:#ddd7cf}
 .meter{margin:16px 0 6px}
@@ -107,6 +112,9 @@ body{font-family:"Noto Sans TC",system-ui,sans-serif;background:#000;color:var(-
 .tags span{font-size:12px;padding:4px 10px;border-radius:99px;background:#ffffff12;color:#ddd}
 .toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%) translateY(20px);opacity:0;background:#fff;color:#111;padding:9px 16px;border-radius:99px;font-size:14px;transition:.3s;z-index:9;pointer-events:none;white-space:nowrap}
 .toast.show{opacity:1;transform:translateX(-50%)}
+.linebtn{flex:1 1 100%!important;margin:0!important;text-decoration:none;display:flex!important;align-items:center;justify-content:center;gap:6px;color:var(--gold)!important;border:1.5px solid var(--gold)!important;background:transparent!important;box-shadow:none!important;opacity:1!important}
+:has(> .linebtn){flex-wrap:wrap}
+:has(> .linebtn) > :not(.linebtn){flex:1 1 0;width:auto;min-width:0;margin-top:0}
 </style>
 </head>
 <body>
@@ -263,6 +271,9 @@ const SFX=(()=>{
 document.addEventListener("visibilitychange",()=>SFX.pause(document.hidden));
 
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
+let FAST=false, wake=null;
+const wait = ms => FAST ? sleep(60) : new Promise(r=>{ const t=setTimeout(()=>{wake=null;r();},ms); wake=()=>{clearTimeout(t);wake=null;r();}; });
+const toBottom = () => requestAnimationFrame(()=>requestAnimationFrame(()=>{ const sc=$("screen"); sc.scrollTop=sc.scrollHeight; }));
 
 /* 劇本：n=旁白 s=對白 i=內心 B=大字 */
 const EP = [
@@ -288,7 +299,7 @@ const EP = [
      ["「你最近有在追什麼微短劇嗎？」","話題王炸",-14,16,"對方眼睛亮了，你們聊了 20 分鐘。你需要休息。"]],
   next:"主持人拿起麥克風：「接下來，我們要請一位……」"},
  {t:"被點名了", d:"20:30・聚光燈", e:"🎤", bg:"#3d2a05",
-  lines:[["s","主持人","接下來，請今年『最安靜的同事』上台！"],["n","聚光燈轉了一圈。"],["n","停在你身上。"],["B","全場 87 雙眼睛看著你。"],["i","你","我現在消失還來得及嗎？"]],
+  lines:[["s","主持人","接下來，請今年『最安靜的同事』上台！"],["n","聚光燈轉了一圈。"],["n","停在你身上。"],["B","全場 47 雙眼睛看著你。"],["i","你","我現在消失還來得及嗎？"]],
   q:"你的選擇是：",
   c:[["上台清唱一首聖誕歌","豁出去了",-30,25,"唱完全場歡呼。你的手還在抖。"],
      ["「不好意思，我今天喉嚨痛……」","經典藉口",-8,0,"主持人說「沒關係～」，但氣氛冷了 2 秒。"],
@@ -330,7 +341,7 @@ function start(){
       <div class="eps">${EP.map((_,i)=>`<div>EP${i+1}</div>`).join("")}</div>
       <div class="rule">⚡ 電量歸零 → 觸發「速閃結局」</div>
       <div class="rule" style="font-size:12px">🔊 有鍵盤打字音效，右上角可關閉</div>
-      <div class="rule" style="font-size:11px;opacity:.7">※ 劇情與角色純屬虛構，如有雷同純屬巧合・© 2026 liva</div>
+      <div class="rule" style="font-size:11px;opacity:.7">※ 劇情與角色純屬虛構，如有雷同純屬巧合<br>遊戲由 liva 企劃，並使用 AI 協助製作・© 2026 liva</div>
     </div>`;
   $("dock").innerHTML = `<button class="btn" id="go">▶ 開始第 1 集</button><a class="homelink" href="./" style="display:none;text-align:center;color:#a49e96;font-size:14px;margin-top:12px;text-decoration:none">← 回首頁，看其他遊戲</a>`;
   showHome();
@@ -355,6 +366,8 @@ async function episode(i){
   SFX.play("title");
   await sleep(1500);
   $("screen").innerHTML=`<div class="big-emoji">${ep.e}</div><div class="lines" id="lines"></div>`;
+  FAST=false; $("dock").innerHTML=`<div class="skip">👆 點畫面可加速</div>`;
+  $("screen").onpointerdown=()=>{ FAST=true; if(wake) wake(); };
   const L=$("lines");
   for(const ln of ep.lines){
     const d=document.createElement("div");
@@ -364,12 +377,15 @@ async function episode(i){
     else { d.className="line inner"; d.innerHTML=`<b>（內心）</b>${ln[2]}`; }
     L.appendChild(d); $("screen").scrollTop=1e9;
     if(ln[0]==="B") SFX.play("boom"); else if(ln[0]==="s") SFX.play("pop"); else SFX.play("type", Math.min(12, Math.ceil((ln[2]||ln[1]).length/2)));
-    await sleep(ln[0]==="B"?1300:950);
+    const len=(ln[2]||ln[1]).length;
+    await wait(ln[0]==="B"?1400:Math.min(1700, 600+len*38));
   }
   const q=document.createElement("div"); q.className="line nar"; q.style.color="#fff"; q.style.fontStyle="normal"; q.style.fontWeight="700"; q.textContent=ep.q;
-  L.appendChild(q); $("screen").scrollTop=1e9;
+  L.appendChild(q); $("screen").onpointerdown=null;
+  let picked=false;
   $("dock").innerHTML = ep.c.map((c,k)=>`<button class="choice" data-k="${k}" style="animation-delay:${k*.08}s">${c[0]}<small>${c[1]}</small></button>`).join("");
-  $("dock").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{ SFX.play("tap"); choose(i,+b.dataset.k); });
+  $("dock").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{ if(picked) return; picked=true; SFX.play("tap"); choose(i,+b.dataset.k); });
+  toBottom();
 }
 
 async function choose(i,k){
@@ -391,10 +407,10 @@ async function choose(i,k){
   if(ep.next){
     const t=document.createElement("div"); t.className="teaser"; t.innerHTML=`<span>下集預告</span>${ep.next}`; L.appendChild(t);
     $("screen").scrollTop=1e9;
-    $("dock").innerHTML=`<button class="btn" id="nx">▶ 看第 ${i+2} 集</button>`;
+    $("dock").innerHTML=`<button class="btn" id="nx">▶ 看第 ${i+2} 集</button>`; toBottom();
     $("nx").onclick=()=>{ SFX.play("tap"); episode(i+1); };
   } else {
-    $("dock").innerHTML=`<button class="btn" id="nx">🎬 看我的結局</button>`;
+    $("dock").innerHTML=`<button class="btn" id="nx">🎬 看我的結局</button>`; toBottom();
     $("nx").onclick=()=>{ SFX.play("end"); ending(false); };
   }
 }
@@ -428,7 +444,7 @@ function ending(drained){
     tags=["#中庸之道","#常溫白開水","#人不錯"];
   } else if(ePct>=65){
     title="隱藏版 e 人"; sub="披著 i 人外皮的派對動物"; emoji="🕺";
-    desc="你嘴上說自己是 i 人，但今晚主持、唱歌、搶麥一樣沒少。真相是：你只是需要一個藉口。明年的派對負責人，非你莫屬。";
+    desc="你嘴上說自己是 i 人，但今晚你總是衝在最前面，哪裡熱鬧就往哪裡去。真相是：你只是需要一個藉口。明年的派對負責人，非你莫屬。";
     tags=["#其實是e人","#派對救星","#明年主持人"];
   } else if(ePct>=45){
     title="適應型 ie 人"; sub="該社交時社交，該消失時消失"; emoji="🔋";
@@ -440,6 +456,9 @@ function ending(drained){
     tags=["#純血i人","#回家就是勝利","#今日社交額度已用完"];
   }
   const got=gotEndings(title);
+  const HID=["隱形人結局","派對之王結局","中庸之道結局"];
+  const leftHid=HID.filter(h=>!got.includes(h)).length;
+  const moreTxt = got.length>=ENDINGS.length ? "🎉 你已經收集全部結局！" : leftHid ? `還有 ${leftHid} 個隱藏結局等你發現` : `還差 ${ENDINGS.length-got.length} 個結局就全收集了`;
   S.result={title,ePct};
   $("hud").style.visibility="hidden";
   $("bg").style.background=`radial-gradient(ellipse at 50% 10%,${hidden?"#3d2a05":"#3a0d16"},transparent 70%)`;
@@ -466,16 +485,15 @@ function ending(drained){
         <div class="tags" style="margin-top:6px">${coll}</div>
       </div>
       <div class="tags">${tags.map(t=>`<span>${t}</span>`).join("")}</div>
-      <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:14px">e 度純屬娛樂，並非心理測驗或人格評估<br>還有 3 個隱藏結局等你發現・© 2026 liva</div>
+      <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:14px">e 度純屬娛樂，並非心理測驗或人格評估<br>${moreTxt}<br>遊戲由 liva 企劃，並使用 AI 協助製作・© 2026 liva</div>
     </div>`;
   setTimeout(()=>{ const d=$("dot"); if(d) d.style.left=ePct+"%"; },120);
   if(hidden) SFX.play("end");
   $("dock").innerHTML=`<button class="btn" id="img">📸 產生結果圖卡</button>
-    <div style="display:flex;gap:8px;margin-top:8px"><a id="line" class="btn" target="_blank" rel="noopener" style="margin:0;flex:0 0 88px;background:#06C755;box-shadow:none;text-decoration:none;padding:0;display:flex;align-items:center;justify-content:center">LINE</a><button class="btn ghost" id="sh" style="margin:0">分享</button><button class="btn ghost" id="re" style="margin:0">換條路線</button></div>
-    <a class="homelink" href="./xmas-message.html" style="display:none;text-align:center;color:#f4c95d;font-size:14px;margin-top:12px;text-decoration:none">🎮 換玩另一款：💬 聖誕祝福，不准誤會 →</a>`;
+    <div style="flex-wrap:wrap;display:flex;gap:8px;margin-top:8px"><a id="line" class="btn ghost linebtn" target="_blank" rel="noopener" aria-label="用 LINE 傳給朋友">💬 用 LINE 傳給朋友</a><button class="btn ghost" id="sh" style="margin:0">分享</button><button class="btn ghost" id="re" style="margin:0">換條路線</button></div>`;
   showHome();
   const msg=`我在《i 人的聖誕生存指南》打出「${title}」${hidden?"（隱藏結局！）":""}\ne 度 ${ePct}%，社交電量剩 ${S.batt}% 🔋\n${tags.join(" ")}\n你是哪一種？留友看 🎄`;
-  $("re").onclick=()=>{ SFX.play("tap"); start(); };
+  $("re").onclick=()=>{ SFX.play("tap"); S = {batt:100, e:0, ep:0, log:[], picks:[], idx:[]}; episode(0); };
   $("sh").onclick=()=>{ SFX.play("tap"); Share.text(msg, toast); };
   $("line").href=Share.lineHref(msg);
   $("img").onclick=()=>{ SFX.play("tap"); Share.image({
