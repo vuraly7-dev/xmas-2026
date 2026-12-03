@@ -191,14 +191,25 @@ const Share=(()=>{
     x.font=`500 24px ${sans}`; x.fillText("© 2026 liva", W/2, H-70);
     return c;
   }
-  function modal(dataUrl, canShareFile, onShare){
+  // App 內建瀏覽器（LINE、FB、IG）通常不允許下載檔案
+  const inApp=()=>/Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent||"");
+  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"") || (navigator.maxTouchPoints>1 && /Macintosh/.test(navigator.userAgent||""));
+  function modal(imgUrl, dlUrl, canShareFile, onShare){
+    const app=inApp(), mobile=isMobile();
+    const tip = app
+      ? `<b style="color:#ffe9a8;font-size:15px">👆 長按上方圖片 →「儲存圖片」</b><br>LINE／FB／IG 內建瀏覽器不支援下載按鈕，請用長按儲存`
+      : canShareFile
+        ? `點「儲存／分享圖片」→ 選「儲存影像」即可存到相簿<br>也可以<b style="color:#fff">長按圖片</b>儲存`
+        : mobile
+          ? `<b style="color:#ffe9a8;font-size:15px">👆 長按上方圖片 →「儲存圖片」</b>`
+          : `點「下載圖片」存到電腦`;
     const m=document.createElement("div");
-    m.style.cssText="position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:12px;font-family:'Noto Sans TC',sans-serif";
-    m.innerHTML=`<img src="${dataUrl}" alt="結果圖卡" style="max-width:100%;max-height:68vh;border-radius:14px;box-shadow:0 10px 40px #000">
-      <div style="color:#ddd;font-size:13px;text-align:center;line-height:1.7">手機可<b style="color:#fff">長按圖片</b>儲存，再分享到限動<br>傳 LINE：先存圖片，再到 LINE 聊天室傳送最穩定</div>
+    m.style.cssText="position:fixed;inset:0;z-index:99;background:rgba(8,8,12,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:12px;font-family:'Noto Sans TC',sans-serif";
+    m.innerHTML=`<img src="${imgUrl}" alt="結果圖卡" style="max-width:100%;max-height:64vh;border-radius:14px;box-shadow:0 10px 40px #000;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto">
+      <div style="color:#ddd;font-size:13px;text-align:center;line-height:1.8">${tip}</div>
       <div style="display:flex;gap:8px;width:100%;max-width:420px">
-        ${canShareFile?'<button data-a="share" style="flex:1;font:inherit;font-weight:700;padding:13px;border:0;border-radius:12px;background:#e3263f;color:#fff">分享圖片</button>':''}
-        <a data-a="dl" download="xmas-result.png" href="${dataUrl}" style="flex:1;text-align:center;text-decoration:none;font-weight:700;padding:13px;border-radius:12px;background:#fff;color:#111">下載圖片</a>
+        ${canShareFile&&!app?'<button data-a="share" style="flex:2;font:inherit;font-weight:700;padding:13px;border:0;border-radius:12px;background:#e3263f;color:#fff">儲存／分享圖片</button>':''}
+        ${!canShareFile&&!app&&!mobile?`<a data-a="dl" download="i-person-result.png" href="${dlUrl}" style="flex:2;text-align:center;text-decoration:none;font-weight:700;padding:13px;border-radius:12px;background:#fff;color:#111">下載圖片</a>`:''}
         <button data-a="close" style="flex:1;font:inherit;font-weight:700;padding:13px;border:1px solid #fff6;border-radius:12px;background:transparent;color:#fff">關閉</button>
       </div>`;
     m.addEventListener("click",e=>{ const a=e.target.closest("[data-a]"); if(!a){ if(e.target===m) m.remove(); return; }
@@ -207,10 +218,16 @@ const Share=(()=>{
   }
   async function image(opts, msg, toastFn){
     try{
-      const c=await card(opts), url=c.toDataURL("image/png");
-      let file=null; try{ const blob=await new Promise(r=>c.toBlob(r,"image/png")); file=new File([blob],"xmas-result.png",{type:"image/png"}); }catch(e){}
+      const c=await card(opts);
+      const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+      const imgUrl = c.toDataURL("image/png");               // 圖片本身用 data URL：長按儲存在各家 App 內建瀏覽器最穩
+      const dlUrl = blob ? URL.createObjectURL(blob) : imgUrl;   // 電腦下載用 blob 網址
+      let file=null; try{ if(blob) file=new File([blob],"i-person-result.png",{type:"image/png"}); }catch(e){}
       const canShareFile=!!(file && navigator.canShare && navigator.canShare({files:[file]}));
-      modal(url, canShareFile, async()=>{ try{ await navigator.share({files:[file]}); }catch(e){} });
+      modal(imgUrl, dlUrl, canShareFile, async()=>{
+        try{ await navigator.share({files:[file]}); }
+        catch(e){ if(!(e && e.name==="AbortError")) toastFn("無法開啟分享，請長按圖片儲存 📸"); }
+      });
     }catch(e){ toastFn("圖卡產生失敗，截圖分享也可以 📸"); }
   }
   return {text, image, siteUrl, lineHref};
